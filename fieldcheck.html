@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/Zo7OfGNEcreRZWai1RDt/GzVc41cqIRwg6KNr9keok=' 'sha256-gosgDtLMpnG8ButnwFNVWRTGIJnEuzMnaUm4KmoELwM='; style-src 'sha256-D6e16fB/xBUk2Ppe5H+kjS529gPaRrd8A1ekJhHq0qI='; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>FieldCheck AU | Field data quality checker</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f7f8f1;color:#152f2b;font:1rem/1.55 system-ui,sans-serif}main{max-width:72rem;margin:auto;padding:1.5rem}h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.05;margin:0 0 .4rem}h2{font-size:1.25rem;margin:.35rem 0 .8rem}.lede{font-size:1.16rem;margin:.4rem 0}.privacy,.caution{border-left:4px solid #17674f;padding:.7rem 1rem;background:#e7f0df}.inputs{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.inputs section,#results{border:1px solid #c0ccc4;background:white;border-radius:.65rem;padding:1rem;min-width:0}label{display:block;font-weight:650;margin:.55rem 0 .25rem}textarea{width:100%;border:1px solid #536d63;border-radius:.25rem;font:inherit;font-family:ui-monospace,monospace;padding:.55rem}input{max-width:100%}.actions{display:flex;gap:.55rem;flex-wrap:wrap;margin:1rem 0}button{background:#17674f;color:white;border:1px solid #17674f;border-radius:.3rem;padding:.55rem .85rem;font:inherit;font-weight:650;cursor:pointer}.secondary{color:#153b31;background:white}button:disabled{opacity:.6;cursor:default}:focus-visible{outline:3px solid #a13c00;outline-offset:2px}table{border-collapse:collapse;width:100%;margin-top:.8rem;font-size:.9rem}th,td{text-align:left;padding:.45rem;border-bottom:1px solid #d5ddd7;vertical-align:top;overflow-wrap:anywhere}caption{text-align:left;font-weight:650}#table-wrap{overflow-x:auto}#problem,.error{color:#982510}.warning{color:#714703}@media(max-width:45rem){.inputs{grid-template-columns:1fr}main{padding:.85rem}}
+</style>
+
+</head>
+<body>
+<main>
+<h1>FieldCheck AU</h1>
+<p class="lede">Find data-entry problems before handing off a field sampling CSV.</p>
+<p class="privacy"><strong>Local only.</strong> The app does not send or store your data. When you export a report, it is saved to your device. Column names and line numbers can still be sensitive.</p>
+<div class="inputs">
+<section aria-labelledby="data-heading"><h2 id="data-heading">1. Add your data</h2>
+<label for="file">Open a CSV file (5 MB maximum)</label>
+<input type="file" id="file" accept=".csv,text/csv">
+<label for="csv">Or paste CSV text</label>
+<textarea id="csv" rows="11" spellcheck="false" autocomplete="off" placeholder="sample_id,site,sample_date"></textarea>
+</section>
+<section aria-labelledby="rules-heading"><h2 id="rules-heading">2. Choose your checks</h2>
+<p>Use <code>{}</code> for structure only. Load the example to see required fields, date and number checks, ranges and duplicates.</p>
+<label for="rules">Rules (JSON)</label>
+<textarea id="rules" rows="11" spellcheck="false" autocomplete="off">{}</textarea>
+</section>
+</div>
+<div class="actions">
+<button id="check" type="button">Validate CSV</button>
+<button id="example" type="button" class="secondary">Load fictional example</button>
+<button id="clear" type="button" class="secondary">Clear inputs</button>
+</div>
+<section id="results" aria-labelledby="report-heading">
+<h2 id="report-heading">3. Review the report</h2>
+<p id="status" role="status" aria-live="polite">No data validated yet.</p>
+<p id="problem" role="alert" hidden></p>
+<button id="export" type="button" class="secondary" disabled>Download JSON report</button>
+<div id="table-wrap" hidden>
+<table><caption>Issues in input order</caption><thead><tr><th scope="col">Severity</th><th scope="col">Line</th><th scope="col">Field</th><th scope="col">Check</th><th scope="col">What to review</th></tr></thead><tbody id="issues"></tbody></table>
+</div>
+</section>
+<p class="caution">Ranges are your own review rules, not legal limits or findings about safety, suitability or compliance. Always check against the original records.</p>
+<noscript><p>JavaScript must be enabled to validate CSV files locally.</p></noscript>
+</main>
+<script>/* FieldCheck AU - MIT */
+(function (root, make) {
+  const api = make();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.FieldCheck = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+  const MAX_CHARS = 5_000_000;
+  const MAX_CELLS = 500_000;
+  const LIMIT_ISSUES = 500;
+  const own = (obj, key) => Object.hasOwn(obj, key);
+  const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
+  function parseCsv(text) {
+    if (typeof text !== "string") throw new Error("CSV input must be text.");
+    if (text.length > MAX_CHARS) throw new Error("CSV exceeds the 5 million character limit.");
+    text = text.replace(/^\uFEFF/, "");
+    const result = [];
+    let row = [], value = "", state = 0, line = 1, start = 1, cells = 0;
+    // States: field start, unquoted field, quoted field, just after closing quote.
+    const field = () => {
+      if (++cells > MAX_CELLS) throw new Error("CSV exceeds the 500,000 cell limit.");
+      row.push(value); value = ""; state = 0;
+    };
+    const record = () => {
+      const explicitlyQuoted = state === 3;
+      field();
+      if (row.length !== 1 || row[0].trim() !== "" || explicitlyQuoted) result.push({ line: start, values: row });
+      row = [];
+    };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === "\r" || c === "\n") {
+        if (c === "\r" && text[i+1] === "\n") i++;
+        if (state === 2) value += "\n";
+        else record();
+        line++;
+        if (state !== 2) start = line;
+        continue;
+      }
+      if (state === 2) {
+        if (c !== '"') value += c;
+        else if (text[i+1] === '"') { value += '"'; i++; }
+        else state = 3;
+      } else if (c === ",") field();
+      else if (state === 3) throw new Error("Invalid character after a closing quote at line " + line + ".");
+      else if (c === '"') {
+        if (state !== 0) throw new Error("Unexpected quote at line " + line + ".");
+        state = 2;
+      } else { value += c; state = 1; }
+    }
+    if (state === 2) throw new Error("Unclosed quoted field starting in record at line " + start + ".");
+    if (row.length || state !== 0) record();
+    return result;
+  }
+  function validateRules(rules) {
+    if (!isObject(rules)) throw new Error("Rules must be a JSON object.");
+    for (const k of Object.keys(rules)) if (!["columns", "unique"].includes(k)) throw new Error("Unknown rules key: " + k + ".");
+    const columns = own(rules, "columns") ? rules.columns : {};
+    const unique = own(rules, "unique") ? rules.unique : [];
+    if (!isObject(columns) || Object.keys(columns).length > 100)
+      throw new Error("columns must be an object with no more than 100 entries.");
+    if (!Array.isArray(unique) || unique.length > 20) throw new Error("unique must be an array with no more than 20 groups.");
+    for (const [name, rule] of Object.entries(columns)) {
+      if (!name || name !== name.trim() || !isObject(rule)) throw new Error("Use a trimmed, nonempty column name and a rule object.");
+      for (const k of Object.keys(rule)) if (!["required", "type", "min", "max"].includes(k))
+        throw new Error("Unknown property " + k + " in rule for " + name + ".");
+      if (own(rule, "required") && typeof rule.required !== "boolean") throw new Error("required must be true/false for " + name + ".");
+      if (own(rule, "type") && !["text", "number", "date"].includes(rule.type)) throw new Error("Invalid type for " + name + ".");
+      for (const key of ["min", "max"]) if (own(rule, key) && (rule.type !== "number" || !Number.isFinite(rule[key])))
+        throw new Error(key + " must be finite and used with type number for " + name + ".");
+      if (own(rule, "min") && own(rule, "max") && rule.min > rule.max)
+        throw new Error("min exceeds max for " + name + ".");
+    }
+    const uniqueSignatures = new Set();
+    for (const group of unique) {
+      if (!Array.isArray(group) || !group.length || group.length > 20 ||
+          group.some(k => typeof k !== "string" || !k.trim() || k !== k.trim()) || new Set(group).size !== group.length)
+        throw new Error("Every uniqueness group must contain 1-20 distinct, trimmed column names.");
+      const signature = JSON.stringify([...group].sort());
+      if (uniqueSignatures.has(signature)) throw new Error("Duplicate uniqueness groups are not allowed.");
+      uniqueSignatures.add(signature);
+    }
+    return { columns, unique };
+  }
+  function validDate(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return false;
+    const [y, q, d] = m.slice(1).map(Number);
+    const monthDays = [31, ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    return y >= 1 && q >= 1 && q <= 12 && d >= 1 && d <= monthDays[q-1];
+  }
+  const finiteNumber = /^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)$/;
+  function validateCsv(text, inputRules = {}) {
+    const { columns, unique } = validateRules(inputRules);
+    const rows = parseCsv(text);
+    if (!rows.length) throw new Error("CSV has no header.");
+    const header = rows[0].values.map(x => x.trim());
+    if (header.some(x => !x)) throw new Error("CSV header has a blank column name.");
+    if (new Set(header).size !== header.length) throw new Error("CSV header has duplicate column names (after trimming).");
+    const index = new Map(header.map((s, i) => [s, i]));
+    const issues = [], counts = { errors: 0, warnings: 0 }, byCode = Object.create(null);
+    const add = (severity, line, column, code, note, firstLine) => {
+      counts[severity === "error" ? "errors" : "warnings"]++;
+      byCode[code] = (byCode[code] || 0) + 1;
+      if (issues.length < LIMIT_ISSUES) {
+        const entry = { severity, line, column, code, note };
+        if (firstLine !== undefined) entry.firstLine = firstLine;
+        issues.push(entry);
+      }
+    };
+    for (const name of new Set([...Object.keys(columns), ...unique.flat()])) {
+      if (!index.has(name)) add("error", rows[0].line, name, "missing_column", "Configured column is absent from the CSV header.");
+    }
+    const activeRules = Object.entries(columns).filter(([name]) => index.has(name))
+      .map(([name, rule]) => ({ name, rule, idx: index.get(name) }));
+    const groups = unique.filter(group => group.every(name => index.has(name)))
+      .map(group => ({ label: group.join(" + "), indices: group.map(x => index.get(x)), seen: new Map() }));
+    let malformedRows = 0, checkedRows = 0;
+    for (const {line, values} of rows.slice(1)) {
+      if (values.length !== header.length) {
+        malformedRows++;
+        add("error", line, null, "row_width", "Record has " + values.length + " fields; header has " + header.length + ".");
+        continue;
+      }
+      checkedRows++;
+      for (const { name, rule, idx } of activeRules) {
+        const value = values[idx].trim();
+        if (!value) {
+          if (rule.required) add("error", line, name, "missing_value", "Required field is blank.");
+        } else if (rule.type === "number") {
+          const number = Number(value);
+          if (!finiteNumber.test(value) || !Number.isFinite(number))
+            add("error", line, name, "invalid_number", "Expected a finite decimal number.");
+          else if ((own(rule, "min") && number < rule.min) || (own(rule, "max") && number > rule.max))
+            add("warning", line, name, "outside_range", "Value is outside the user-configured range; verify it against the source record.");
+        } else if (rule.type === "date" && !validDate(value))
+          add("error", line, name, "invalid_date", "Expected a valid calendar date in YYYY-MM-DD format.");
+      }
+      for (const { label, indices, seen } of groups) {
+        const parts = indices.map(i => values[i].trim());
+        if (parts.some(x => !x)) continue;
+        const key = JSON.stringify(parts);
+        if (seen.has(key)) add("warning", line, label, "duplicate_key", "The same key was seen in an earlier record.", seen.get(key));
+        else seen.set(key, line);
+      }
+    }
+    if (rows.length === 1) add("warning", rows[0].line, null, "no_data", "CSV has a header but no data records.");
+    return {
+      version: 1, records: rows.length - 1, checkedRows, malformedRows, columns: header.length,
+      ...counts, byCode, issuesOmitted: counts.errors + counts.warnings - issues.length, issues
+    };
+  }
+  return { parseCsv, validateCsv, validateRules, MAX_CHARS };
+});
+</script>
+<script>/* FieldCheck AU - MIT */
+"use strict";
+const exampleCsv = `sample_id,site,sample_date,temperature_c,notes
+FC-001,Demo Creek,2026-03-03,18.2,"Fictional record, north bank"
+FC-002,Demo Creek,2026-03-03,17.8,
+FC-001,Demo Wetland,2026-03-03,19.1,Intentional duplicate
+FC-004,Demo Wetland,2026-02-30,18.5,Intentional invalid date
+FC-005,Demo Wetland,2026-03-03,,Intentional missing reading
+FC-006,Demo Wetland,2026-03-03,28.1,Outside this fictional exercise range
+`;
+const exampleRules = {
+  columns: {
+    sample_id: { required: true }, site: { required: true }, sample_date: { required: true, type: "date" },
+    temperature_c: { required: true, type: "number", min: 10, max: 25 }
+  }, unique: [["sample_id"]]
+};
+const byId = id => document.getElementById(id);
+const csv = byId("csv"), file = byId("file"), rules = byId("rules");
+const status = byId("status"), problem = byId("problem"), exportButton = byId("export");
+const body = byId("issues"), wrap = byId("table-wrap");
+let latest = null, inputVersion = 0;
+function invalidate(message = "Inputs changed. Validate again to get a new report.") {
+  latest = null;
+  exportButton.disabled = true;
+  wrap.hidden = true;
+  body.replaceChildren();
+  problem.hidden = true;
+  problem.textContent = "";
+  status.textContent = message;
+}
+function showProblem(err) {
+  invalidate("No report available.");
+  problem.textContent = err.message;
+  problem.hidden = false;
+}
+csv.addEventListener("input", () => { inputVersion++; file.value = ""; invalidate(); });
+rules.addEventListener("input", () => invalidate());
+file.addEventListener("change", async () => {
+  const selected = file.files[0], version = ++inputVersion;
+  if (!selected) return;
+  csv.value = "";
+  invalidate("Reading the selected file locally…");
+  try {
+    if (selected.size > 5_000_000) throw new Error("CSV exceeds the 5 MB upload limit. Split it or use a smaller file.");
+    let contents;
+    try { contents = new TextDecoder("utf-8", { fatal: true }).decode(await selected.arrayBuffer()); }
+    catch { throw new Error("Could not read this as UTF-8. In your spreadsheet app, export as CSV UTF-8 and try again."); }
+    if (version !== inputVersion) return;
+    csv.value = contents;
+    invalidate("File loaded. Validate when ready.");
+  } catch (err) { if (version === inputVersion) showProblem(err); }
+});
+byId("clear").addEventListener("click", () => {
+  inputVersion++; file.value = ""; csv.value = ""; rules.value = "{}";
+  invalidate("Inputs cleared. No data validated yet.");
+});
+byId("example").addEventListener("click", () => {
+  inputVersion++; file.value = ""; csv.value = exampleCsv;
+  rules.value = JSON.stringify(exampleRules, null, 2);
+  invalidate("Fictional example loaded. Choose Validate CSV.");
+});
+byId("check").addEventListener("click", () => {
+  invalidate("Validating…");
+  try {
+    if (rules.value.length > 100_000) throw new Error("Rules exceed 100,000 characters.");
+    let config;
+    try { config = JSON.parse(rules.value || "{}"); }
+    catch { throw new Error("Rules are not valid JSON. Check brackets, commas and double quotes."); }
+    latest = FieldCheck.validateCsv(csv.value, config);
+    const {records, checkedRows, malformedRows, errors, warnings, issuesOmitted, issues} = latest;
+    status.textContent = records + " records; " + checkedRows + " checked; " + malformedRows +
+      " skipped for wrong field count. " + errors + " errors; " + warnings + " warnings." +
+      (issuesOmitted ? " " + issuesOmitted + " additional issues counted but not listed." : "");
+    for (const item of issues) {
+      const row = document.createElement("tr");
+      for (const value of [item.severity, item.line, item.column ?? "—", item.code,
+        item.note + (item.firstLine === undefined ? "" : " First occurrence: line " + item.firstLine + ".")]) {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        row.append(cell);
+      }
+      row.cells[0].className = item.severity;
+      body.append(row);
+    }
+    wrap.hidden = !issues.length;
+    exportButton.disabled = false;
+  } catch (err) { showProblem(err); }
+});
+exportButton.addEventListener("click", () => {
+  if (!latest) return;
+  const blob = new Blob([JSON.stringify(latest, null, 2) + "\n"], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = "fieldcheck-report.json";
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+</script>
+</body>
+</html>

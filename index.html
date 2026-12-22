@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>FieldCheck AU | Field data quality checker</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="engine.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<main>
+<h1>FieldCheck AU</h1>
+<p class="lede">Find data-entry problems before handing off a field sampling CSV.</p>
+<p class="privacy"><strong>Local only.</strong> The app does not send or store your data. When you export a report, it is saved to your device. Column names and line numbers can still be sensitive.</p>
+<div class="inputs">
+<section aria-labelledby="data-heading"><h2 id="data-heading">1. Add your data</h2>
+<label for="file">Open a CSV file (5 MB maximum)</label>
+<input type="file" id="file" accept=".csv,text/csv">
+<label for="csv">Or paste CSV text</label>
+<textarea id="csv" rows="11" spellcheck="false" autocomplete="off" placeholder="sample_id,site,sample_date"></textarea>
+</section>
+<section aria-labelledby="rules-heading"><h2 id="rules-heading">2. Choose your checks</h2>
+<p>Use <code>{}</code> for structure only. Load the example to see required fields, date and number checks, ranges and duplicates.</p>
+<label for="rules">Rules (JSON)</label>
+<textarea id="rules" rows="11" spellcheck="false" autocomplete="off">{}</textarea>
+</section>
+</div>
+<div class="actions">
+<button id="check" type="button">Validate CSV</button>
+<button id="example" type="button" class="secondary">Load fictional example</button>
+<button id="clear" type="button" class="secondary">Clear inputs</button>
+</div>
+<section id="results" aria-labelledby="report-heading">
+<h2 id="report-heading">3. Review the report</h2>
+<p id="status" role="status" aria-live="polite">No data validated yet.</p>
+<p id="problem" role="alert" hidden></p>
+<button id="export" type="button" class="secondary" disabled>Download JSON report</button>
+<div id="table-wrap" hidden>
+<table><caption>Issues in input order</caption><thead><tr><th scope="col">Severity</th><th scope="col">Line</th><th scope="col">Field</th><th scope="col">Check</th><th scope="col">What to review</th></tr></thead><tbody id="issues"></tbody></table>
+</div>
+</section>
+<p class="caution">Ranges are your own review rules, not legal limits or findings about safety, suitability or compliance. Always check against the original records.</p>
+<noscript><p>JavaScript must be enabled to validate CSV files locally.</p></noscript>
+</main>
+</body>
+</html>
