@@ -13,13 +13,14 @@ function boot() {
   const blobData = [];
   const clicks=[];
   class El {
-    constructor(tag){this.tag=tag;this.listeners={};this.value="";this.children=[];this.hidden=false;this.disabled=false;this.textContent="";this.files=[];}
+    constructor(tag){this.tag=tag;this.listeners={};this.value="";this.children=[];this.hidden=false;this.disabled=false;this.textContent="";this.files=[];this.checked=false;this.validity={};}
     addEventListener(name,callback){ this.listeners[name]=callback; }
     replaceChildren(){ this.children=[]; }
     append(...nodes){ this.children.push(...nodes); }
     get cells(){return this.children;}
     click(){ if (this.tag==="a") clicks.push({href:this.href,download:this.download}); }
     remove(){}
+    focus(){ this.focused = true; }
     fire(name){ return this.listeners[name]?.(); }
   }
   const doc = { getElementById:(id)=>{
@@ -72,4 +73,70 @@ test("packaged file input and invalid-rule flow do not leave stale results",asyn
   node("check").fire("click");
   assert.match(node("problem").textContent,/not valid JSON/);
   assert.equal(node("export").disabled,true);
+});
+test("packaged builder combines required fields, date and bounded numbers with a composite key",()=>{
+  const {node}=boot();
+  node("csv").value="site,id,day,n\nNorth,A,2026-02-28,5\nSouth,A,2026-03-01,6\nNorth,A,2026-02-30,12\nSouth,B,,\n";
+  function column(name,type,limit,required=true) {
+    node("builder-column").value=name;
+    node("builder-type").value=type;
+    node("builder-type").fire("change");
+    assert.equal(node("builder-bounds").hidden,type!=="number");
+    node("builder-required").checked=required;
+    if (limit) node("builder-max").value=limit;
+    node("builder-add-column").fire("click");
+    assert.match(node("builder-success").textContent,/Added/);
+  }
+  column("id","text");
+  column("day","date");
+  column("n","number","10",false);
+  node("builder-key").value="site, id";
+  node("builder-add-key").fire("click");
+  assert.deepEqual(JSON.parse(node("rules").value),{
+    columns:{id:{required:true,type:"text"},day:{required:true,type:"date"},n:{required:false,type:"number",max:10}},
+    unique:[["site","id"]]
+  });
+  node("check").fire("click");
+  assert.match(node("status").textContent,/4 records.*2 errors; 2 warnings/);
+  assert.equal(node("export").disabled,false);
+  node("builder-key").value="id";
+  node("builder-add-key").fire("click");
+  assert.equal(node("export").disabled,true);
+});
+test("builder rejects malformed existing JSON, duplicate rules and inverted bounds without changing rules",()=>{
+  const {node}=boot();
+  node("rules").value="{";
+  node("builder-column").value="slot";
+  node("builder-type").value="text";
+  node("builder-add-column").fire("click");
+  assert.match(node("builder-error").textContent,/not valid JSON.*not changed/);
+  assert.equal(node("rules").value,"{");
+  node("rules").value='{"columns":{"id":{"required":true}}}';
+  const original=node("rules").value;
+  node("builder-column").value="id";
+  node("builder-add-column").fire("click");
+  assert.match(node("builder-error").textContent,/already exists/);
+  assert.equal(node("rules").value,original);
+  node("builder-column").value="n";
+  node("builder-type").value="number";
+  node("builder-min").value="10";
+  node("builder-max").value="0";
+  node("builder-add-column").fire("click");
+  assert.match(node("builder-error").textContent,/min exceeds max/);
+  assert.equal(node("rules").value,original);
+});
+test("builder supports CSV-quoted keys, rejects repeated groups, and clears builder values",()=>{
+  const {node}=boot();
+  node("builder-key").value='"site, branch", id';
+  node("builder-add-key").fire("click");
+  assert.deepEqual(JSON.parse(node("rules").value),{unique:[["site, branch","id"]]});
+  const original=node("rules").value;
+  node("builder-key").value='id,"site, branch"';
+  node("builder-add-key").fire("click");
+  assert.match(node("builder-error").textContent,/Duplicate uniqueness groups/);
+  assert.equal(node("rules").value,original);
+  node("clear").fire("click");
+  assert.equal(node("builder-key").value,"");
+  assert.equal(node("builder-error").textContent,"");
+  assert.equal(node("rules").value,"{}");
 });
