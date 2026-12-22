@@ -5,11 +5,20 @@ An offline first-pass CSV checker for environmental field sheets. Use it to spot
 ## Start in a browser
 
 1. Download and extract the ZIP, or clone a locally reviewed copy of the source.
-2. Open `index.html` in a modern browser. No server, login or installation is required.
+2. Open `fieldcheck.html` in a modern browser (or open `index.html` from the complete source folder). No server, login or installation is required.
 3. Choose **Load fictional example**, then **Validate CSV**. Expect 6 records, 2 errors and 2 warnings. Download a JSON report if useful.
-4. For your own file, choose **Clear inputs**, open a CSV (UTF-8, comma-delimited) or paste the text, then enter your own rules. Use `{}` to check structure only.
+4. For your own file, choose **Clear inputs**, open a CSV (UTF-8, comma-delimited) or paste the text, then use the guided rule builder or the JSON editor. Use `{}` to check structure only.
 
 The app runs locally. It makes no API requests, uses no external libraries, and writes nothing to browser storage. The app does not alter the input file. A downloaded report may contain your original *column names* and source line numbers, so review it before sharing. Do not commit real sampling, location, customer or staff information to a public issue or repository.
+
+## Build checks in the browser
+
+1. Open **Build checks without writing JSON**. Type a column name exactly as it appears in the CSV header, select Text, Number or Date, and choose whether each record must contain a value. For numbers you can leave either bound blank.
+2. Choose **Add column check** to generate JSON. Repeat for other columns. Adding a check never overwrites an existing rule. To adjust or remove a saved check, edit the JSON below the builder.
+3. To catch repeated sample IDs, enter `sample_id` under **Key column(s)**. To allow the same sample ID at different sites while catching repeats within a site, enter `site, sample_id` instead. Choose **Add duplicate check**. Quote a column name that contains a comma, with no spaces outside the quotes (for example, `id,"site, branch"`).
+4. Check the generated rules, then choose **Validate CSV**. The validator uses the rules shown in the editor, not unsaved builder entries. Keep a copy of the JSON if you want to reuse it later.
+
+The builder and manual editor use the same rule format. The builder will not change the editor if its current JSON is invalid or a proposed rule fails validation.
 
 ## Design your rules
 

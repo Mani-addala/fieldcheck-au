@@ -2,9 +2,10 @@
 <html lang="en-AU">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/Zo7OfGNEcreRZWai1RDt/GzVc41cqIRwg6KNr9keok=' 'sha256-gosgDtLMpnG8ButnwFNVWRTGIJnEuzMnaUm4KmoELwM='; style-src 'sha256-D6e16fB/xBUk2Ppe5H+kjS529gPaRrd8A1ekJhHq0qI='; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/Zo7OfGNEcreRZWai1RDt/GzVc41cqIRwg6KNr9keok=' 'sha256-4bRVJUfHxuEhtiKdhs15m3WHytkhefs6g7SoPo8wIBc='; style-src 'sha256-KKxWoh//iKTJah5NCTaCQFAjboe3FT1y+UslhNbcMbY='; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>FieldCheck AU | Field data quality checker</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#f7f8f1;color:#152f2b;font:1rem/1.55 system-ui,sans-serif}main{max-width:72rem;margin:auto;padding:1.5rem}h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.05;margin:0 0 .4rem}h2{font-size:1.25rem;margin:.35rem 0 .8rem}.lede{font-size:1.16rem;margin:.4rem 0}.privacy,.caution{border-left:4px solid #17674f;padding:.7rem 1rem;background:#e7f0df}.inputs{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.inputs section,#results{border:1px solid #c0ccc4;background:white;border-radius:.65rem;padding:1rem;min-width:0}label{display:block;font-weight:650;margin:.55rem 0 .25rem}textarea{width:100%;border:1px solid #536d63;border-radius:.25rem;font:inherit;font-family:ui-monospace,monospace;padding:.55rem}input{max-width:100%}.actions{display:flex;gap:.55rem;flex-wrap:wrap;margin:1rem 0}button{background:#17674f;color:white;border:1px solid #17674f;border-radius:.3rem;padding:.55rem .85rem;font:inherit;font-weight:650;cursor:pointer}.secondary{color:#153b31;background:white}button:disabled{opacity:.6;cursor:default}:focus-visible{outline:3px solid #a13c00;outline-offset:2px}table{border-collapse:collapse;width:100%;margin-top:.8rem;font-size:.9rem}th,td{text-align:left;padding:.45rem;border-bottom:1px solid #d5ddd7;vertical-align:top;overflow-wrap:anywhere}caption{text-align:left;font-weight:650}#table-wrap{overflow-x:auto}#problem,.error{color:#982510}.warning{color:#714703}@media(max-width:45rem){.inputs{grid-template-columns:1fr}main{padding:.85rem}}
+#builder{border:1px solid #c0ccc4;border-radius:.4rem;padding:.65rem .8rem;background:#f7faf5;margin-bottom:.8rem}#builder summary{font-weight:700;cursor:pointer}#builder fieldset{min-width:0;border:1px solid #c0ccc4;border-radius:.35rem;padding:.55rem .7rem .7rem;margin:.7rem 0}#builder legend{font-weight:700}#builder input:not([type=checkbox]),#builder select{width:100%;padding:.35rem;border:1px solid #536d63;border-radius:.25rem;background:#fff;color:#152f2b;font:inherit}#builder button{margin-top:.55rem}.inline-check{display:flex;align-items:center;gap:.4rem}.bounds:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.hint{font-size:.9rem}#builder-error{color:#982510}#builder-success:empty,#builder-error:empty{margin:0}
 </style>
 
 </head>
@@ -21,9 +22,35 @@
 <textarea id="csv" rows="11" spellcheck="false" autocomplete="off" placeholder="sample_id,site,sample_date"></textarea>
 </section>
 <section aria-labelledby="rules-heading"><h2 id="rules-heading">2. Choose your checks</h2>
-<p>Use <code>{}</code> for structure only. Load the example to see required fields, date and number checks, ranges and duplicates.</p>
+<details id="builder">
+<summary>Build checks without writing JSON</summary>
+<p>Use the exact column names from the CSV header. Each button adds its check to the JSON below. Your existing checks stay in place.</p>
+<fieldset>
+<legend>Column check</legend>
+<label for="builder-column">Column name</label>
+<input id="builder-column" type="text" autocomplete="off" placeholder="e.g. sample_id">
+<label for="builder-type">Data type</label>
+<select id="builder-type"><option value="text">Text</option><option value="number">Number</option><option value="date">Date (YYYY-MM-DD)</option></select>
+<label class="inline-check"><input id="builder-required" type="checkbox"> Require a value in each record</label>
+<div id="builder-bounds" class="bounds" hidden>
+<div><label for="builder-min">Minimum (optional)</label><input id="builder-min" type="number" step="any"></div>
+<div><label for="builder-max">Maximum (optional)</label><input id="builder-max" type="number" step="any"></div>
+</div>
+<button id="builder-add-column" type="button" class="secondary">Add column check</button>
+</fieldset>
+<fieldset>
+<legend>Duplicate check</legend>
+<label for="builder-key">Key column(s)</label>
+<input id="builder-key" type="text" autocomplete="off" aria-describedby="builder-key-help" placeholder="e.g. site, sample_id">
+<p id="builder-key-help" class="hint">One column checks that value. Separate several with commas to check the combination. Quote a column name if it contains a comma, with no spaces outside the quotes.</p>
+<button id="builder-add-key" type="button" class="secondary">Add duplicate check</button>
+</fieldset>
+<p id="builder-success" role="status"></p>
+<p id="builder-error" role="alert"></p>
+</details>
+<p class="hint" id="rules-help">Edit generated rules here, or paste your own. Use <code>{}</code> for structure only.</p>
 <label for="rules">Rules (JSON)</label>
-<textarea id="rules" rows="11" spellcheck="false" autocomplete="off">{}</textarea>
+<textarea id="rules" aria-describedby="rules-help" rows="11" spellcheck="false" autocomplete="off">{}</textarea>
 </section>
 </div>
 <div class="actions">
@@ -233,8 +260,81 @@ function showProblem(err) {
   problem.textContent = err.message;
   problem.hidden = false;
 }
+const builderColumn = byId("builder-column"), builderType = byId("builder-type");
+const builderRequired = byId("builder-required"), builderKey = byId("builder-key");
+const builderMin = byId("builder-min"), builderMax = byId("builder-max");
+const builderBounds = byId("builder-bounds");
+const builderSuccess = byId("builder-success"), builderError = byId("builder-error");
+function clearBuilderFeedback() {
+  builderSuccess.textContent = "";
+  builderError.textContent = "";
+}
+function resetBuilder() {
+  for (const el of [builderColumn, builderMin, builderMax, builderKey]) el.value = "";
+  builderType.value = "text";
+  builderRequired.checked = false;
+  builderBounds.hidden = true;
+  clearBuilderFeedback();
+}
+function parseCurrentRules() {
+  if (rules.value.length > 100_000) throw new Error("Rules exceed 100,000 characters.");
+  try { return JSON.parse(rules.value || "{}"); }
+  catch { throw new Error("Rules are not valid JSON. Check brackets, commas and double quotes."); }
+}
+function applyBuilderChange(change) {
+  clearBuilderFeedback();
+  try {
+    const config = parseCurrentRules();
+    FieldCheck.validateRules(config);
+    const message = change(config);
+    FieldCheck.validateRules(config);
+    const proposed = JSON.stringify(config, null, 2);
+    if (proposed.length > 100_000) throw new Error("Generated rules exceed 100,000 characters.");
+    rules.value = proposed;
+    invalidate();
+    builderSuccess.textContent = message;
+    return true;
+  } catch (err) {
+    builderError.textContent = err.message + " Rules were not changed.";
+    return false;
+  }
+}
+builderType.addEventListener("change", () => { builderBounds.hidden = builderType.value !== "number"; });
+byId("builder-add-column").addEventListener("click", () => {
+  const added = applyBuilderChange(config => {
+    const name = builderColumn.value.trim(), type = builderType.value;
+    if (!name || /[\r\n]/.test(name)) throw new Error("Enter a single-line column name.");
+    const columns = config.columns ?? {};
+    if (Object.prototype.hasOwnProperty.call(columns, name))
+      throw new Error("A rule for “" + name + "” already exists. Edit or remove it in the JSON editor first.");
+    const rule = { required: builderRequired.checked, type };
+    if (type === "number") for (const [key, input] of [["min", builderMin], ["max", builderMax]]) {
+      if (input.validity?.badInput) throw new Error("Enter a valid " + key + " number or leave it blank.");
+      if (input.value !== "") rule[key] = Number(input.value);
+    }
+    config.columns = { ...columns, [name]: rule };
+    return "Added the column check for “" + name + "”.";
+  });
+  if (added) {
+    for (const el of [builderColumn, builderMin, builderMax]) el.value = "";
+    builderType.value = "text";
+    builderRequired.checked = false;
+    builderBounds.hidden = true;
+    builderColumn.focus();
+  }
+});
+byId("builder-add-key").addEventListener("click", () => {
+  const added = applyBuilderChange(config => {
+    const records = FieldCheck.parseCsv(builderKey.value);
+    if (records.length !== 1) throw new Error("Enter the key columns on one line.");
+    const names = records[0].values.map(value => value.trim());
+    config.unique = [...(config.unique ?? []), names];
+    return "Added the duplicate check for “" + names.join(" + ") + "”.";
+  });
+  if (added) { builderKey.value = ""; builderKey.focus(); }
+});
 csv.addEventListener("input", () => { inputVersion++; file.value = ""; invalidate(); });
-rules.addEventListener("input", () => invalidate());
+rules.addEventListener("input", () => { clearBuilderFeedback(); invalidate(); });
 file.addEventListener("change", async () => {
   const selected = file.files[0], version = ++inputVersion;
   if (!selected) return;
@@ -252,21 +352,19 @@ file.addEventListener("change", async () => {
 });
 byId("clear").addEventListener("click", () => {
   inputVersion++; file.value = ""; csv.value = ""; rules.value = "{}";
+  resetBuilder();
   invalidate("Inputs cleared. No data validated yet.");
 });
 byId("example").addEventListener("click", () => {
   inputVersion++; file.value = ""; csv.value = exampleCsv;
   rules.value = JSON.stringify(exampleRules, null, 2);
+  resetBuilder();
   invalidate("Fictional example loaded. Choose Validate CSV.");
 });
 byId("check").addEventListener("click", () => {
   invalidate("Validating…");
   try {
-    if (rules.value.length > 100_000) throw new Error("Rules exceed 100,000 characters.");
-    let config;
-    try { config = JSON.parse(rules.value || "{}"); }
-    catch { throw new Error("Rules are not valid JSON. Check brackets, commas and double quotes."); }
-    latest = FieldCheck.validateCsv(csv.value, config);
+    latest = FieldCheck.validateCsv(csv.value, parseCurrentRules());
     const {records, checkedRows, malformedRows, errors, warnings, issuesOmitted, issues} = latest;
     status.textContent = records + " records; " + checkedRows + " checked; " + malformedRows +
       " skipped for wrong field count. " + errors + " errors; " + warnings + " warnings." +

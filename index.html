@@ -20,9 +20,35 @@
 <textarea id="csv" rows="11" spellcheck="false" autocomplete="off" placeholder="sample_id,site,sample_date"></textarea>
 </section>
 <section aria-labelledby="rules-heading"><h2 id="rules-heading">2. Choose your checks</h2>
-<p>Use <code>{}</code> for structure only. Load the example to see required fields, date and number checks, ranges and duplicates.</p>
+<details id="builder">
+<summary>Build checks without writing JSON</summary>
+<p>Use the exact column names from the CSV header. Each button adds its check to the JSON below. Your existing checks stay in place.</p>
+<fieldset>
+<legend>Column check</legend>
+<label for="builder-column">Column name</label>
+<input id="builder-column" type="text" autocomplete="off" placeholder="e.g. sample_id">
+<label for="builder-type">Data type</label>
+<select id="builder-type"><option value="text">Text</option><option value="number">Number</option><option value="date">Date (YYYY-MM-DD)</option></select>
+<label class="inline-check"><input id="builder-required" type="checkbox"> Require a value in each record</label>
+<div id="builder-bounds" class="bounds" hidden>
+<div><label for="builder-min">Minimum (optional)</label><input id="builder-min" type="number" step="any"></div>
+<div><label for="builder-max">Maximum (optional)</label><input id="builder-max" type="number" step="any"></div>
+</div>
+<button id="builder-add-column" type="button" class="secondary">Add column check</button>
+</fieldset>
+<fieldset>
+<legend>Duplicate check</legend>
+<label for="builder-key">Key column(s)</label>
+<input id="builder-key" type="text" autocomplete="off" aria-describedby="builder-key-help" placeholder="e.g. site, sample_id">
+<p id="builder-key-help" class="hint">One column checks that value. Separate several with commas to check the combination. Quote a column name if it contains a comma, with no spaces outside the quotes.</p>
+<button id="builder-add-key" type="button" class="secondary">Add duplicate check</button>
+</fieldset>
+<p id="builder-success" role="status"></p>
+<p id="builder-error" role="alert"></p>
+</details>
+<p class="hint" id="rules-help">Edit generated rules here, or paste your own. Use <code>{}</code> for structure only.</p>
 <label for="rules">Rules (JSON)</label>
-<textarea id="rules" rows="11" spellcheck="false" autocomplete="off">{}</textarea>
+<textarea id="rules" aria-describedby="rules-help" rows="11" spellcheck="false" autocomplete="off">{}</textarea>
 </section>
 </div>
 <div class="actions">
