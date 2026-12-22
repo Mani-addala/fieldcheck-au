@@ -1,0 +1,7 @@
+sample_id,site,sample_date,temperature_c,notes
+FC-001,Demo Creek,2026-03-03,18.2,"Fictional record, north bank"
+FC-002,Demo Creek,2026-03-03,17.8,
+FC-001,Demo Wetland,2026-03-03,19.1,Intentional duplicate
+FC-004,Demo Wetland,2026-02-30,18.5,Intentional invalid date
+FC-005,Demo Wetland,2026-03-03,,Intentional missing reading
+FC-006,Demo Wetland,2026-03-03,28.1,Outside this fictional exercise range

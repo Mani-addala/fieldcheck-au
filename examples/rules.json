@@ -1,0 +1,10 @@
+{
+  "columns": {
+    "sample_id": { "required": true },
+    "site": { "required": true },
+    "sample_date": { "required": true, "type": "date" },
+    "temperature_c": { "required": true, "type": "number", "min": 10, "max": 25 }
+  },
+  "unique": [["sample_id"]]
+}
+
